@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日用品ナビ Pro v8</title>
+    <style>
+        :root {
+            --safe-color: #2ec4b6;
+            --warning-color: #ffb703;
+            --danger-color: #e63946;
+            --primary-color: #1d3557;
+            --bg-color: #f7f9fc;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #333;
+        }
+        .page {
+            display: none;
+            padding: 16px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        .page.active { display: block; }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        header h1 { font-size: 18px; color: var(--primary-color); margin: 0; }
+        
+        .btn { padding: 10px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; border: none; text-decoration: none; text-align: center; }
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-secondary { background-color: #e2eafc; color: var(--primary-color); }
+        .btn-danger { background-color: var(--danger-color); color: white; }
+
+        .item-list { display: flex; flex-direction: column; gap: 16px; }
+        .empty-message { text-align: center; color: #888; margin-top: 40px; font-size: 14px; }
+        
+        .item-card {
+            background: white;
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: relative;
+        }
+        .item-header { display: flex; justify-content: space-between; align-items: center; }
+        .item-info { display: flex; align-items: center; gap: 12px; }
+        .item-icon { font-size: 32px; }
+        
+        .title-area { display: flex; flex-direction: column; }
+        .item-name { font-weight: bold; font-size: 16px; color: #111; }
+        .item-sub { font-size: 12px; color: #777; font-weight: normal; margin-top: 2px; }
+        
+        .gear-btn {
+            background-color: rgba(0, 0, 0, 0.05);
+            border: none;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-left: 8px;
+        }
+        .gear-btn:hover { background-color: rgba(0, 0, 0, 0.1); }
+
+        .delete-card-btn {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #bbb;
+            color: white;
+            border: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            font-size: 11px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .delete-card-btn:hover { background: var(--danger-color); }
+        
+        .status-badge { font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; color: white; }
+        .status-safe { background-color: var(--safe-color); }
+        .status-warning { background-color: var(--warning-color); }
+        .status-danger { background-color: var(--danger-color); }
+
+        .progress-container { width: 100%; height: 12px; background-color: #e9ecef; border-radius: 6px; overflow: hidden; }
+        .progress-bar { height: 100%; border-radius: 6px; transition: width 0.5s ease; }
+
+        .item-footer { display: flex; justify-content: space-between; align-items: center; }
+        .days-left { font-size: 13px; color: #666; }
+        .days-left span { font-size: 20px; font-weight: bold; color: var(--primary-color); }
+        .actions { display: flex; gap: 8px; }
+
+        .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+        .form-group label { font-size: 14px; font-weight: bold; color: var(--primary-color); }
+        .form-group label span { font-size: 11px; color: #777; font-weight: normal; }
+        .form-group input, .form-group select { padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+        .dynamic-input-area { background: #eef2f7; padding: 12px; border-radius: 12px; margin-bottom: 16px; }
+        .footer-actions { display: flex; gap: 12px; margin-top: 24px; }
+        .footer-actions .btn { flex: 1; }
+    </style>
+</head>
+<body>
+
+    <div id="page-main" class="page active">
+        <header>
+            <h1>🧴 日用品管理ナビ</h1>
+            <button class="btn btn-primary" onclick="navigate('page-add')">＋ 追加する</button>
+        </header>
+        <div class="item-list" id="item-list"></div>
+    </div>
+
+    <div id="page-add" class="page">
+        <header>
+            <h1>📦 新しい日用品の追加</h1>
+        </header>
+        <div class="form-group">
+            <label>種類（カテゴリ）</label>
+            <select id="add-category" onchange="toggleAddFields()">
+                <option value="shampoo">🧴 シャンプー</option>
+                <option value="toothpaste">🪥 歯磨き粉</option>
+                <option value="toiletpaper">🧻 トイレットペーパー</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>商品名・ブランド <span>（任意）</span></label>
+            <input type="text" id="add-name" placeholder="">
+        </div>
+
+        <div class="dynamic-input-area" id="add-dynamic-area"></div>
+
+        <div class="footer-actions">
+            <button class="btn btn-secondary" onclick="navigate('page-main')">戻る</button>
+            <button class="btn btn-primary" onclick="saveNewItem()">登録する</button>
+        </div>
+    </div>
+
+    <div id="page-edit" class="page">
+        <header>
+            <h1 id="edit-title">⚙️ 設定変更</h1>
+        </header>
+        
+        <div id="edit-dynamic-area" class="dynamic-input-area"></div>
+
+        <div class="footer-actions">
+            <button class="btn btn-secondary" onclick="navigate('page-main')">戻る</button>
+            <button class="btn btn-primary" onclick="saveItemSettings()">保存する</button>
+        </div>
+    </div>
+
+    <script>
+        let items = JSON.parse(localStorage.getItem('nichiyohin_data_v8')) || [];
+        let currentEditingId = null;
+
+        function navigate(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            if(pageId === 'page-add') toggleAddFields();
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('nichiyohin_data_v8', JSON.stringify(items));
+        }
+
+        // 💡 起動時に日付の経過をチェックして、残量を減らす関数
+        function checkDateProgress() {
+            const now = Date.now(); // 現在の時刻（ミリ秒）
+            
+            items.forEach(item => {
+                if (item.lastResetDate) {
+                    // 経過した時間を「日」に換算する（1日 = 86400000ミリ秒）
+                    const msPassed = now - item.lastResetDate;
+                    const daysPassed = msPassed / 86400000; 
+                    
+                    // 【実験用：数秒で減るのを見たい場合】
+                    // 下の行のコメント（//）を消して上の行をコメントにすると、1秒＝1日としてテストできます！
+                    // const daysPassed = msPassed / 1000; 
+
+                    // 最大日数から経過日数を引いて、現在の残り日数をリアルタイム計算
+                    item.daysLeft = Math.max(0, item.maxDays - daysPassed);
+                }
+            });
+            saveToLocalStorage();
+        }
+
+        // 🏠 メイン画面の描画
+        function renderItems() {
+            const list = document.getElementById('item-list');
+            list.innerHTML = '';
+
+            if (items.length === 0) {
+                list.innerHTML = '<div class="empty-message">登録された日用品はありません。<br>「＋ 追加する」から登録してください。</div>';
+                saveToLocalStorage();
+                return;
+            }
+
+            items.forEach(item => {
+                const percent = Math.max(0, Math.min(100, (item.daysLeft / item.maxDays) * 100));
+                let statusClass = 'status-safe'; let statusText = 'まだ安全';
+                if (item.daysLeft <= 3) { statusClass = 'status-danger'; statusText = '今すぐ買う！'; }
+                else if (item.daysLeft <= 7) { statusClass = 'status-warning'; statusText = 'そろそろ買う'; }
+
+                const subDisplay = item.customName ? `<span class="item-sub">（${item.customName}）</span>` : '';
+
+                const card = document.createElement('div');
+                card.className = 'item-card';
+                card.innerHTML = `
+                    <button class="delete-card-btn" onclick="deleteItem(${item.id})">×</button>
+                    <div class="item-header">
+                        <div class="item-info">
+                            <span class="item-icon">${item.icon}</span>
+                            <div class="title-area">
+                                <span class="item-name">${item.typeLabel}</span>
+                                ${subDisplay}
+                            </div>
+                            <button class="gear-btn" onclick="openEditPage(${item.id})">⚙️</button>
+                        </div>
+                        <span class="status-badge ${statusClass}">${statusText}</span>
+                    </div>
+                    <div class="progress-container"><div class="progress-bar ${statusClass}" style="width: ${percent}%;"></div></div>
+                    <div class="item-footer">
+                        <!-- 小数点第1位まで表示して、減っている実感を湧きやすくします -->
+                        <div class="days-left">あと <span>${item.daysLeft.toFixed(1)}</span> 日</div>
+                        <div class="actions">
+                            <button class="btn btn-secondary" onclick="resetItem(${item.id})">買ってきた！</button>
+                            <a href="https://www.amazon.co.jp" target="_blank" class="btn btn-primary">購入する</a>
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function deleteItem(id) {
+            if (confirm('このアイテムを削除してもよろしいですか？')) {
+                items = items.filter(item => item.id !== id);
+                renderItems();
+            }
+        }
+
+        function toggleAddFields() {
+            const cat = document.getElementById('add-category').value;
+            const area = document.getElementById('add-dynamic-area');
+            if (cat === 'shampoo' || cat === 'toothpaste') {
+                area.innerHTML = `
+                    <div class="form-group"><label>容量 (${cat === 'shampoo' ? 'ml' : 'g'})</label><input type="number" id="add-volume" value="${cat === 'shampoo' ? '450' : '120'}"></div>`;
+            } else if (cat === 'toiletpaper') {
+                area.innerHTML = `
+                    <div class="form-group"><label>1ロールあたりの長さ (メートル)</label><input type="number" id="add-meters" value="60"></div>
+                    <div class="form-group"><label>パックのロール数</label><input type="number" id="add-rolls" value="12"></div>`;
+            }
+        }
+
+        function saveNewItem() {
+            const cat = document.getElementById('add-category').value;
+            const nameInput = document.getElementById('add-name').value.trim();
+            
+            const typeLabels = { shampoo: 'シャンプー', toothpaste: '歯磨き粉', toiletpaper: 'トイレットペーパー' };
+            let item = { 
+                id: Date.now(), 
+                category: cat, 
+                typeLabel: typeLabels[cat],
+                customName: nameInput, 
+                icon: cat==='shampoo'?'🧴':cat==='toothpaste'?'🪥':'🧻',
+                lastResetDate: Date.now() // 💡 追加した時間を記録！
+            };
+
+            if (cat === 'shampoo') {
+                item.volume = parseFloat(document.getElementById('add-volume').value);
+                item.pushSetting = 2;
+                item.dailyUse = 6;
+            } else if (cat === 'toothpaste') {
+                item.volume = parseFloat(document.getElementById('add-volume').value);
+                item.dailyUse = 1;
+            } else {
+                item.meters = parseFloat(document.getElementById('add-meters').value);
+                item.rolls = parseFloat(document.getElementById('add-rolls').value);
+                item.usePerTime = 1;
+                item.timesPerDay = 6;
+                item.dailyUse = 6;
+            }
+            
+            const total = item.volume || (item.meters * item.rolls);
+            item.maxDays = total / item.dailyUse;
+            item.daysLeft = item.maxDays;
+
+            items.push(item);
+            renderItems();
+            document.getElementById('add-name').value = '';
+            navigate('page-main');
+        }
+
+        function openEditPage(id) {
+            currentEditingId = id;
+            const item = items.find(i => i.id === id);
+            const displayName = item.customName ? `${item.typeLabel}（${item.customName}）` : item.typeLabel;
+            document.getElementById('edit-title').innerText = `⚙️ ${displayName} 設定`;
+            const area = document.getElementById('edit-dynamic-area');
+
+            if (item.category === 'shampoo') {
+                let options = `<option value="0.5" ${item.pushSetting==0.5?'selected':''}>半プッシュ (約1.5ml)</option>`;
+                for(let i=1; i<=10; i++) {
+                    options += `<option value="${i}" ${item.pushSetting==i?'selected':''}>${i} プッシュ (約${i*3}ml)</option>`;
+                }
+                area.innerHTML = `
+                    <p>ボトル容量: ${item.volume} ml</p>
+                    <div class="form-group"><label>普段、合計で何プッシュ使いますか？</label><select id="edit-push">${options}</select></div>`;
+            } else if (item.category === 'toothpaste') {
+                area.innerHTML = `<div class="form-group"><label>1日の使用量目安 (g)</label><input type="number" id="edit-daily" value="${item.dailyUse}" step="0.5"></div>`;
+            } else if (item.category === 'toiletpaper') {
+                area.innerHTML = `
+                    <p>総長さ: ${item.meters * item.rolls} メートル (${item.meters}m × ${item.rolls}本)</p>
+                    <div class="form-group"><label>1回に使う長さ (メートル)</label><input type="number" id="edit-use-per-time" value="${item.usePerTime || 1}" step="0.1"></div>
+                    <div class="form-group"><label>家族全員で1日にトイレに行く回数</label><input type="number" id="edit-times-per-day" value="${item.timesPerDay || 6}"></div>`;
+            }
+            navigate('page-edit');
+        }
+
+        function saveItemSettings() {
+            const item = items.find(i => i.id === currentEditingId);
+            if (item) {
+                if (item.category === 'shampoo') {
+                    const push = parseFloat(document.getElementById('edit-push').value);
+                    item.pushSetting = push;
+                    item.dailyUse = push * 3;
+                } else if (item.category === 'toiletpaper') {
+                    const perTime = parseFloat(document.getElementById('edit-use-per-time').value);
+                    const times = parseInt(document.getElementById('edit-times-per-day').value);
+                    item.usePerTime = perTime;
+                    item.timesPerDay = times;
+                    item.dailyUse = perTime * times;
+                } else {
+                    item.dailyUse = parseFloat(document.getElementById('edit-daily').value);
+                }
+                
+                const total = item.volume || (item.meters * item.rolls);
+                item.maxDays = total / item.dailyUse;
+                
+                // ⚙️ 設定を変えたら、その時点を起点にリセット
+                item.daysLeft = item.maxDays;
+                item.lastResetDate = Date.now();
+            }
+            renderItems();
+            navigate('page-main');
+        }
+
+        function resetItem(id) {
+            const item = items.find(i => i.id === id);
+            if (item) { 
+                item.daysLeft = item.maxDays; 
+                item.lastResetDate = Date.now(); // 💡 満タンにした時間を新しく記録！
+                renderItems(); 
+            }
+        }
+
+        // 🚀 起動処理の順番
+        checkDateProgress(); // 1. まず日付の経過を計算してデータを更新
+        renderItems();       // 2. それから画面に表示
+
+        // 💡 アプリを開いている間も、1分ごとに自動で再計算するおまけ機能
+        setInterval(() => {
+            checkDateProgress();
+            renderItems();
+        }, 60000);
+    </script>
+</body>
+</html>
